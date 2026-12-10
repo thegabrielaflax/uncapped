@@ -22,7 +22,7 @@ import {
   spacesOf, spaceOf, offersIn, substackFor, activateSpace, placeOffers, newSpace,
 } from './lib/model.js'
 import { detectWorkspace, createWorkspace, loadWork, saveWork, backupNow, writeKitFile } from './lib/store.js'
-import { openUrl, revealPath, copyText as osCopy, fileAppName } from './lib/platform.js'
+import { openUrl, revealPath, copyText as osCopy, fileAppName, osKind } from './lib/platform.js'
 import { openPages } from './lib/pages.js'
 import {
   DISCOVER_QUESTIONS, questionFor, BUILDERS, BY_ID, earlyReadPrompt, sharpenPrompt, builderPrompt, revisePrompt, numbersPrompt, directionPrompt, researchPrompt, researchSystem,
@@ -1066,12 +1066,27 @@ async function backup($) {
 // look for the copy Claude Desktop keeps in the person's Library too.
 const MANUAL_UPDATE = "In Claude Desktop: + next to the message box, then Plugins, then Manage plugins. Click + Add, then Manage marketplaces. Next to pivot-school, click the three dots, then Check for updates, then Done. Then click Uncapped, then Update, and start a new chat in this folder."
 
+// Where Claude Desktop keeps its copy of Claude Code, on each computer.
+//
+// 10 Dec: this search only ever ran /bin/sh against ~/Library, a path that
+// exists on no Windows computer, so on Windows claudeExe always came back
+// empty and the Update button could do nothing but print MANUAL_UPDATE. A
+// customer stuck on 0.4.2 had been pressing it for days. Windows keeps the
+// same program as claude.exe under %APPDATA%\Claude\claude-code (some builds
+// under %LOCALAPPDATA%), so both are searched, newest first.
+const MAC_CLAUDE = 'ls -t "$HOME/Library/Application Support/Claude/claude-code/"*/*/claude.app/Contents/MacOS/claude 2>/dev/null | head -1'
+const WIN_CLAUDE = "$ErrorActionPreference='SilentlyContinue'; @($env:APPDATA,$env:LOCALAPPDATA) | Where-Object { $_ } | ForEach-Object { Join-Path $_ 'Claude\\claude-code' } | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'claude.exe' -Recurse -File } | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName"
+
 async function claudeExe($) {
   const exe = await $.env.get('CLAUDE_CODE_EXECPATH')
   if (exe) return exe
+  const argv = (await osKind($)) === 'windows'
+    ? ['powershell', '-NoProfile', '-NonInteractive', '-Command', WIN_CLAUDE]
+    : ['/bin/sh', '-c', MAC_CLAUDE]
   try {
-    const r = await $.process.run(['/bin/sh', '-c', 'ls -t "$HOME/Library/Application Support/Claude/claude-code/"*/*/claude.app/Contents/MacOS/claude 2>/dev/null | head -1'], { timeoutMs: 10000 })
-    const found = String(r.stdout || '').trim()
+    const r = await $.process.run(argv, { timeoutMs: 20000 })
+    // PowerShell ends its lines with CR LF, and a stray warning would come first.
+    const found = String(r.stdout || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)[0] || ''
     if (r.exitCode === 0 && found) return found
   } catch (e) {}
   return null

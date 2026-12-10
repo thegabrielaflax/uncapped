@@ -1,5 +1,8 @@
 # What's new in Uncapped
 
+## 0.6.6
+- **The Update button works on Windows.** It went looking for Claude in a folder that only exists on a Mac, so on a Windows computer it could never find it: however many times you pressed it, all it could do was show you the steps for updating by hand. It now looks where Windows keeps Claude, and updates the same way it always has on a Mac.
+
 ## 0.6.5
 - **Your Portfolio Garden no longer sends you back to Discover when you have already finished it.** The two pages were counting your themes differently, eight against ten, so one of them was always wrong. They now count the same way, and when your answers are all in the page says so.
 - **"Grow my garden now" is on your garden page and your home page**, not only on the Discover page, so the way on is where you go looking for it.
