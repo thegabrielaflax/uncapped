@@ -1071,11 +1071,20 @@ const MANUAL_UPDATE = "In Claude Desktop: + next to the message box, then Plugin
 // 10 Dec: this search only ever ran /bin/sh against ~/Library, a path that
 // exists on no Windows computer, so on Windows claudeExe always came back
 // empty and the Update button could do nothing but print MANUAL_UPDATE. A
-// customer stuck on 0.4.2 had been pressing it for days. Windows keeps the
-// same program as claude.exe under %APPDATA%\Claude\claude-code (some builds
-// under %LOCALAPPDATA%), so both are searched, newest first.
-const MAC_CLAUDE = 'ls -t "$HOME/Library/Application Support/Claude/claude-code/"*/*/claude.app/Contents/MacOS/claude 2>/dev/null | head -1'
-const WIN_CLAUDE = "$ErrorActionPreference='SilentlyContinue'; @($env:APPDATA,$env:LOCALAPPDATA) | Where-Object { $_ } | ForEach-Object { Join-Path $_ 'Claude\\claude-code' } | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'claude.exe' -Recurse -File } | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName"
+// customer stuck on 0.4.2 had been pressing it for days.
+//
+// 11 Dec: 0.6.6's Windows search was still too narrow, and the same customer
+// still could not be found. The Claude app does not keep one data folder: its
+// own text names three ("Claude-Data, Claude-3p or Claude"), and its
+// deployment notes give two Windows homes for the runtime, not one:
+//   %APPDATA%\Claude\claude-code\<version>\claude.exe        standard
+//   %LOCALAPPDATA%\Claude-3p\claude-code\<version>\claude.exe  third-party,
+//                                            which is the Microsoft Store build
+// Claude-3p exists on macOS too (it is on this machine), so both searches now
+// look under all three names, newest first, rather than guessing the install.
+const DATA_DIRS = ['Claude', 'Claude-3p', 'Claude-Data']
+const MAC_CLAUDE = `ls -t ${DATA_DIRS.map((d) => `"$HOME/Library/Application Support/${d}/claude-code/"*/*/claude.app/Contents/MacOS/claude`).join(' ')} 2>/dev/null | head -1`
+const WIN_CLAUDE = `$ErrorActionPreference='SilentlyContinue'; @($env:APPDATA,$env:LOCALAPPDATA) | Where-Object { $_ } | ForEach-Object { $r = $_; @(${DATA_DIRS.map((d) => `'${d}'`).join(',')}) | ForEach-Object { Join-Path $r (Join-Path $_ 'claude-code') } } | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'claude.exe' -Recurse -File } | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName`
 
 async function claudeExe($) {
   const exe = await $.env.get('CLAUDE_CODE_EXECPATH')

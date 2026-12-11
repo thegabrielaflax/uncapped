@@ -1,5 +1,8 @@
 # What's new in Uncapped
 
+## 0.6.7
+- **The Update button now finds Claude however you installed it.** 0.6.6 fixed it for Windows, but only looked in one of the two places the Claude app can keep itself, so if you installed Claude from the Microsoft Store it still came up empty. It now looks in every place the app uses, on Windows and on a Mac.
+
 ## 0.6.6
 - **The Update button works on Windows.** It went looking for Claude in a folder that only exists on a Mac, so on a Windows computer it could never find it: however many times you pressed it, all it could do was show you the steps for updating by hand. It now looks where Windows keeps Claude, and updates the same way it always has on a Mac.
 
