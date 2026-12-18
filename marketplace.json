@@ -3,6 +3,6 @@
   "description": "Uncapped by Pivot School",
   "owner": { "name": "Pivot School" },
   "plugins": [
-    { "name": "uncapped", "version": "0.6.7", "description": "A portfolio career builder.", "source": { "source": "archive", "url": "https://thegabrielaflax.github.io/uncapped/uncapped-0.6.7.zip", "sha256": "08c8d8a4fe1adf3b869ac7089ee8d96038707af02f90c01542ec80009a987f78" } }
+    { "name": "uncapped", "version": "0.6.8", "description": "A portfolio career builder.", "source": { "source": "archive", "url": "https://thegabrielaflax.github.io/uncapped/uncapped-0.6.8.zip", "sha256": "8b61f3f4db314291d8b4233a00da01ba94c34425e407d033e03696e198b9a0af" } }
   ]
 }

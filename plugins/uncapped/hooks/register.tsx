@@ -18,7 +18,7 @@ import {
   FILES, freshWork, activeOffer, priceText, OFFER_FIELDS, flagReviews, changeMessage, reviewStatus,
   basedOnNow, pushHistory, builderStatus, changedPaths, getPath, setPath, now, ASSET_NAME, listNames, applyOfferChange,
   THEMES, STARTING_POINTS, discoverProgress, parseCurrency, parseHours, parseIncome, parseGoal, GOALS, money,
-  OUTREACH, REPLY, TALK, SIGNALS, contactRecord, contactStage, contactCounts,
+  OUTREACH, REPLY, TALK, SIGNALS, contactRecord, contactStage, contactCounts, slotOf, personKey as keyOf,
   spacesOf, spaceOf, offersIn, substackFor, activateSpace, placeOffers, newSpace,
 } from './lib/model.js'
 import { detectWorkspace, createWorkspace, loadWork, saveWork, backupNow, writeKitFile } from './lib/store.js'
@@ -3156,10 +3156,8 @@ function ResultTop($, E, ui, def, work, b) {
 function contactOf(b, slot) {
   return contactRecord((b?.tracker || {})[slot])
 }
-const slotOf = (p, i) => (p?.slot != null ? p.slot : i + 1)
-// Notes are kept by person: a name they gave survives a rebuild; a prospect
-// to find is kept by its place in the list.
-const keyOf = (p, i) => (p?.name && p.kind !== 'prospect to find' ? `n:${String(p.name).trim().toLowerCase()}` : `s:${slotOf(p, i)}`)
+// slotOf and keyOf now live in lib/model.js, beside contactRecord, because the
+// pages need the same rule and a second copy here is what let them drift.
 // "To find" is only for someone not yet identified: once they write who it is,
 // the place counts as someone they know. Someone described without a name is known.
 const stillToFind = (p, t) => p?.kind === 'prospect to find' && !String(t?.found || '').trim()

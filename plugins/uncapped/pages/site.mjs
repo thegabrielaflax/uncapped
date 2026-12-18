@@ -4,6 +4,12 @@
 // in Node (for the prototype) and inside the plugin (for a customer, whose
 // machine may have no Node at all). It takes the work and the brand, and gives
 // back a map of filename to contents. The caller writes them.
+//
+// The one thing it does import is how a saved record is keyed and read, so the
+// pages and the chat can never disagree about which record belongs to whom.
+// Both callers (hooks/lib/pages.js inside the plugin, pages/build-site.mjs in
+// Node) sit beside this same hooks folder, so the path holds either way.
+import { contactRecord, personKey } from '../hooks/lib/model.js'
 
 export function buildSite({ work, V, VD, C, LIVE_STEPS, actionList = [], fonts = {} }) {
   const ACTIONS = actionList.map((a) => ({ ...a, re: new RegExp(a.pattern, 'i') }))
@@ -238,11 +244,17 @@ export function buildSite({ work, V, VD, C, LIVE_STEPS, actionList = [], fonts =
   }
 
   // ---------------------------------------------------------------- pages
-  // How far a person has got, from what is actually saved. Catherine has messaged
-  // nobody yet, so everyone shows as Not contacted - the page never invents progress.
+  // How far a person has got, from what is actually saved. The page never
+  // invents progress, and from 0.6.8 it no longer hides it either: it looks the
+  // record up by the same key the chat saves it under (personKey) and reads it
+  // with the same reader (contactRecord), so an older one-status record counts
+  // too. Before that it tried pp.key, which no person on a plan has, then the
+  // bare slot and name, which never match a "s:1" or "n:mary" key - so every
+  // person read Not contacted forever, whatever they had saved.
   const tracker = work.builders?.sales?.tracker || work.builders?.sales?.contacts || {}
-  const contactStop = (pp) => {
-    const t = tracker[pp.key] || tracker[String(pp.slot)] || tracker[pp.name] || {}
+  const contactFor = (p, i) => contactRecord(tracker[personKey(p, i)])
+  const contactStop = (p, i) => {
+    const t = contactFor(p, i)
     if (t.talk === 'had it') return 3
     if (t.reply === 'replied') return 2
     if (t.sent && t.sent !== 'not sent yet') return 1
@@ -576,13 +588,27 @@ export function buildSite({ work, V, VD, C, LIVE_STEPS, actionList = [], fonts =
     const batches = [...new Set(sales.list.map((x) => x.batch))]
     const BATCH_C = [T.lensFor, T.lensWith, T.lensTeach, T.lensPublish]
     const STOPS = ['Not contacted', 'Messaged', 'Replied', 'Talked']
-    const person = (p) => {
-      const who = p.name || p.label || 'Someone you know'
+    const person = (p, i) => {
+      const t = contactFor(p, i)
+      // A name they gave Uncapped later beats the description the plan started
+      // with: "Mary", not "The granola founder". It is kept on the record, not
+      // on the plan, so that it survives the plan being rebuilt - which is also
+      // why the page has to read the record to find it. Same rule as the chat's
+      // own personName().
+      const found = String(t.found || '').trim()
+      const who = p.name || found || p.label || 'Someone you know'
       // What they will SAY about this person. 'Someone you know' is fine as a
       // heading but useless in a phrase: with no names saved, all ten would say
       // the same words and the chat could not tell them apart.
-      const sayWho = p.name || p.label || `number ${p.slot} on my list`
-      const stop = contactStop(p)
+      const sayWho = p.name || found || p.label || `number ${p.slot} on my list`
+      // The message they settled on in the chat is kept on the record; p.message
+      // is only what the plan first suggested, placeholders and all. The chat
+      // treats the record as the real one (it is what draftsSaved counts and
+      // what the panel copied), so the page has to as well. Until 0.6.8 it
+      // showed p.message, so a message rewritten with them was never the one on
+      // the card, and Copy this message handed back "Hi [her name]".
+      const message = String(t.draft || '').trim() || p.message
+      const stop = contactStop(p, i)
       return `
       <div class="card person accented" data-batch="${slug(p.batch || '')}" style="--c:${BATCH_C[Math.max(0, batches.indexOf(p.batch)) % 4]}">
         <div class="person-top"><span class="slot">${p.slot}</span>
@@ -591,8 +617,8 @@ export function buildSite({ work, V, VD, C, LIVE_STEPS, actionList = [], fonts =
           ${p.batch ? `<span class="tag quiet">${esc(p.batch)}</span>` : ''}</div>
         <ol class="stops">${STOPS.map((st, i) => `<li class="${i === stop ? 'at' : i < stop ? 'past' : ''}">${esc(st)}</li>`).join('')}</ol>
         ${facts([['Who', p.who], ['Why them', p.why], ['How to reach them', p.reach || p.findBy], ['Kind of message', p.messageType]])}
-        ${has(p.message) ? `<div class="msg"><p class="label">The message to send</p>
-          <blockquote id="m-${p.slot}">${esc(p.message)}</blockquote>
+        ${has(message) ? `<div class="msg"><p class="label">The message to send</p>
+          <blockquote id="m-${p.slot}">${esc(message)}</blockquote>
           <button class="copy" data-local="copies the message" data-copy="m-${p.slot}">Copy this message</button></div>` : ''}
         ${has(p.followUp) ? `<details><summary>If they don't reply</summary><blockquote>${esc(p.followUp)}</blockquote></details>` : ''}
         <div class="say"><p class="label">When something happens, click it and paste it in the chat</p>
@@ -613,7 +639,7 @@ export function buildSite({ work, V, VD, C, LIVE_STEPS, actionList = [], fonts =
       `${has(sales.firstMove) ? `<div class="next-move"><p class="label">Start here</p>
          <h2>${esc(sales.firstMove.who || sales.firstMove.what || '')}</h2>${has(sales.firstMove.why) ? `<p>${esc(sales.firstMove.why)}</p>` : ''}</div>` : ''}
        ${sect('Your ten', 'Everyone worth a conversation, in the order to do them.')}
-       <div class="people">${sales.list.map(person).join('')}</div>
+       <div class="people">${sales.list.map((p, i) => person(p, i)).join('')}</div>
        ${has(sales.routes) ? `${sect('Ways in', `How to reach people you do not already know. Open the one you need.${has(sales.weeklyCap) ? ' ' + txt(sales.weeklyCap) : ''}`)}
          <div class="accordion">${sales.routes.map((r, i) => `<details class="fold" style="--c:${[T.lensFor, T.lensWith, T.lensTeach, T.lensPublish][i % 4]}">
            <summary><span class="fold-title">${esc(r.route)}</span><span class="fold-when">${esc(r.when)}</span><span class="fold-chev"></span></summary>

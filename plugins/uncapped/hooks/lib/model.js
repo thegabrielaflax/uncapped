@@ -180,6 +180,19 @@ export function contactRecord(raw) {
   if (OLD_SIGNAL[t.signal]) t.signal = OLD_SIGNAL[t.signal]
   return { sent: t.sent || 'not sent yet', reply: t.reply || 'no reply yet', talk: t.talk || 'not yet', ...Object.fromEntries(Object.entries(t).filter(([k]) => !['sent', 'reply', 'talk', 'status'].includes(k))) }
 }
+// Which record on the tracker belongs to which person on the list.
+//
+// This lives here, with contactRecord, because two places need it and they
+// must agree. Until 0.6.8 the chat keyed records with this rule while the
+// pages looked them up by bare slot or name, so the pages never found a
+// record at all: every person read "Not contacted" however much had been
+// saved, and a name saved against a described prospect never showed. The rule
+// was copied rather than shared, and the copies drifted. One source only.
+export const slotOf = (p, i) => (p?.slot != null ? p.slot : i + 1)
+// Notes are kept by person: a name they gave survives a rebuild; a prospect
+// to find is kept by its place in the list.
+export const personKey = (p, i) => (p?.name && p.kind !== 'prospect to find' ? `n:${String(p.name).trim().toLowerCase()}` : `s:${slotOf(p, i)}`)
+
 // One line for where a person stands, the furthest step first.
 export function contactStage(t) {
   if (t.talk === 'had it') return 'talked'

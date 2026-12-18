@@ -1,5 +1,8 @@
 # What's new in Uncapped
 
+## 0.6.8
+- **Your First 10 Customers page now shows what you have actually done.** Three things on it were stuck on how your plan was first written, instead of what you had done since. Everyone stayed at "Not contacted" however many you had messaged, replied to or talked to. If you told Uncapped someone's name after your list was written, the card kept the description instead of the name. And the message on a card was the one your plan first suggested, so if you rewrote it in the chat, Copy this message handed you the old one, placeholders and all. All three now come from what you have saved. Nothing was ever lost: every message, name and status was safe on your own computer, and the page was the only thing that could not see them.
+
 ## 0.6.7
 - **The Update button now finds Claude however you installed it.** 0.6.6 fixed it for Windows, but only looked in one of the two places the Claude app can keep itself, so if you installed Claude from the Microsoft Store it still came up empty. It now looks in every place the app uses, on Windows and on a Mac.
 
